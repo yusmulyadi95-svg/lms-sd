@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LMS SD — GitHub Pages + Firebase</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --border: #2c3242;
+      --gold: #d4af37;
+      --gold-soft: #f0d77b;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --ok: #2ecc71;
+      --err: #e74c3c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
+    .box { width: 100%; max-width: 720px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; color: var(--gold-soft); }
+    .pill { font-size: 0.8rem; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--gold); color: var(--gold-soft); }
+    .card { background: #12151e; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 0.88rem; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: #0c0f15; color: var(--text); margin-bottom: 12px; }
+    .opt { display: flex; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    button { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .gold { background: var(--gold); color: #111; }
+    .outline { background: transparent; border: 1px solid var(--gold); color: var(--gold-soft); }
+    .red { background: var(--err); color: #fff; }
+    .hide { display: none; }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top">
+      <h1 id="judul-modul">Belajar SD</h1>
+      <div class="row" style="margin:0;">
+        <span class="pill" id="timer-label">Waktu: --:--</span>
+        <span class="pill" id="step-label">1. Masuk</span>
+      </div>
+    </div>
+
+    <!-- 1. MASUK -->
+    <section id="view-login">
+      <div class="card">
+        <label>Nama Lengkap</label>
+        <input id="inp-nama" type="text" placeholder="Contoh: Rina Sari" />
+        <label>NISN / No. Absen</label>
+        <input id="inp-nisn" type="text" placeholder="Contoh: 00112233" />
+        <label>Kode Kelas Harian (cek papan tulis)</label>
+        <input id="inp-kode" type="text" placeholder="Contoh: SD4-PAGI" />
+        <p id="err-login" class="err muted"></p>
+      </div>
+      <button class="gold" id="btn-masuk">Mulai Belajar</button>
+    </section>
+
+    <!-- 2. MATERI + VIDEO YOUTUBE -->
+    <section id="view-materi" class="hide">
+      <div class="card">
+        <h3>Ringkasan Materi</h3>
+        <p id="teks-materi"></p>
+        <button class="outline" id="btn-yt" type="button">Buka Video di YouTube</button>
+        <p id="status-yt" class="muted"></p>
+      </div>
+      <button class="gold" id="btn-ke-kuis" disabled>Lanjut Tes (Buka video dulu)</button>
+    </section>
+
+    <!-- 3. KUIS -->
+    <section id="view-kuis" class="hide">
+      <form id="form-kuis"></form>
+      <button class="gold" id="btn-kirim" type="button">Kumpulkan Jawaban</button>
+    </section>
+
+    <!-- 4. HASIL & REMEDIAL -->
+    <section id="view-hasil" class="hide">
+      <div class="card" id="box-hasil"></div>
+      <div class="row" id="aksi-hasil"></div>
+    </section>
+  </div>
+
+  <!-- SLOT TEMPEL FIREBASE CONFIG (Ganti 4 nilai di bawah ini saja) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAnkd963he7XxSvhcMHuItUvfkLXV940Y4",
+      authDomain: "lms-sd-ku.firebaseapp.com",
+      projectId: "lms-sd-ku",
+      appId: "1:629148683384:web:bd800cbab6c392aadbf18d"
+    };
+
+    const firebaseSiap = !firebaseConfig.apiKey.startsWith("TEMPEL_");
+    let db = null;
+    if (firebaseSiap) {
+      db = getFirestore(initializeApp(firebaseConfig));
+    }
+
+    window.kirimNilaiKeFirebase = async function (data) {
+      if (!db) {
+        console.warn("Firebase belum diisi (masih pakai placeholder TEMPEL_...).");
+        return false;
+      }
+      try {
+        await addDoc(collection(db, "hasil_kuis"), {
+          ...data,
+          createdAt: serverTimestamp()
+        });
+        return true;
+      } catch (e) {
+        console.error("Gagal kirim ke Firestore:", e);
+        return false;
+      }
+    };
+  </script>
+
+  <!-- LOGIKA APLIKASI -->
+  <script>
+    const ATURAN = {
+      judulModul: "Modul 1: Bagian Tumbuhan",
+      materi: "Akar menyerap air dari tanah, batang mengalirkan air ke daun, dan daun mengolah cahaya matahari menjadi makanan.",
+      videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", // Ganti link YouTube (Unlisted)
+      detikMinimalVideo: 10,
+      kodeKelasHariIni: ["SD4-PAGI", "SD4-SIANG"],
+      menitSesi: 20,
+      kkm: 75
+    };
+
+    const SOAL = [
+      { id: "s1", tipe: "pg", tanya: "Bagian yang menyerap air dari tanah adalah?", opsi: ["Akar", "Daun", "Bunga"], jawab: "Akar", bobot: 40 },
+      { id: "s2", tipe: "bs", tanya: "Benar atau Salah: Daun membantu membuat makanan.", opsi: ["Benar", "Salah"], jawab: "Benar", bobot: 30 },
+      { id: "s3", tipe: "isian", tanya: "Bagian yang mengalirkan air ke daun disebut...", jawab: ["batang"], bobot: 30 }
+    ];
+
+    document.getElementById("judul-modul").textContent = ATURAN.judulModul;
+    document.getElementById("teks-materi").textContent = ATURAN.materi;
+
+    const SESSION_KEY = "lms_sd_simple_session";
+    let siswa = { nama: "", nisn: "", kode: "", percobaan: 0 };
+    let endsAt = 0;
+    let videoOpenedAt = 0;
+    let timerId = null;
+    let ytId = null;
+    let habis = false;
+
+    const views = {
+      login: document.getElementById("view-login"),
+      materi: document.getElementById("view-materi"),
+      kuis: document.getElementById("view-kuis"),
+      hasil: document.getElementById("view-hasil")
+    };
+
+    function tampil(namaView, label) {
+      Object.values(views).forEach(v => v.classList.add("hide"));
+      views[namaView].classList.remove("hide");
+      document.getElementById("step-label").textContent = label;
+      if (siswa.nisn && endsAt) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ siswa, endsAt, videoOpenedAt, namaView }));
+      }
+    }
+
+    function formatWaktu(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    }
+
+    function mulaiTimer(existingEndsAt = null) {
+      clearInterval(timerId);
+      habis = false;
+      endsAt = existingEndsAt || (Date.now() + ATURAN.menitSesi * 60 * 1000);
+
+      const jalan = () => {
+        const sisa = endsAt - Date.now();
+        document.getElementById("timer-label").textContent = `Waktu: ${formatWaktu(sisa)}`;
+        if (sisa <= 0) {
+          clearInterval(timerId);
+          habis = true;
+          document.getElementById("timer-label").textContent = "Waktu: HABIS";
+          if (!views.kuis.classList.contains("hide")) {
+            kumpulkan(true);
+          } else {
+            document.getElementById("btn-ke-kuis").disabled = true;
+            document.getElementById("status-yt").textContent = "Waktu sesi sudah habis.";
+          }
+        }
+      };
+      jalan();
+      timerId = setInterval(jalan, 1000);
+    }
+
+    document.getElementById("btn-masuk").addEventListener("click", () => {
+      const nama = document.getElementById("inp-nama").value.trim();
+      const nisn = document.getElementById("inp-nisn").value.trim();
+      const kode = document.getElementById("inp-kode").value.trim().toUpperCase();
+      const err = document.getElementById("err-login");
+
+      if (!nama || !nisn || !kode) return (err.textContent = "Isi semua kolom dulu ya.");
+      if (!ATURAN.kodeKelasHariIni.map(k => k.toUpperCase()).includes(kode)) {
+        return (err.textContent = "Kode kelas salah. Cek papan tulis.");
+      }
+      err.textContent = "";
+      siswa = { nama, nisn, kode, percobaan: 0 };
+      mulaiTimer();
+      tampil("materi", "2. Materi");
+    });
+
+    function cekVideo() {
+      clearInterval(ytId);
+      const btnKuis = document.getElementById("btn-ke-kuis");
+      const statusYt = document.getElementById("status-yt");
+      btnKuis.disabled = true;
+
+      ytId = setInterval(() => {
+        if (habis) return clearInterval(ytId);
+        const sisa = ATURAN.detikMinimalVideo - Math.floor((Date.now() - videoOpenedAt) / 1000);
+        if (sisa > 0) {
+          statusYt.textContent = `Video terbuka di tab baru. Tombol tes aktif ${sisa} detik lagi...`;
+        } else {
+          clearInterval(ytId);
+          statusYt.textContent = "Siap! Silakan klik Lanjut Tes.";
+          btnKuis.disabled = false;
+          btnKuis.textContent = "Lanjut Tes";
+        }
+      }, 500);
+    }
+
+    document.getElementById("btn-yt").addEventListener("click", () => {
+      if (habis) return;
+      window.open(ATURAN.videoUrl, "_blank", "noopener,noreferrer");
+      videoOpenedAt = Date.now();
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ siswa, endsAt, videoOpenedAt, namaView: "materi" }));
+      cekVideo();
+    });
+
+    document.getElementById("btn-ke-kuis").addEventListener("click", () => {
+      if (habis) return;
+      const form = document.getElementById("form-kuis");
+      form.innerHTML = SOAL.map((s, i) => {
+        const inputHtml = (s.tipe === "pg" || s.tipe === "bs")
+          ? s.opsi.map(o => `<label class="opt"><input type="radio" name="${s.id}" value="${o}" /> ${o}</label>`).join("")
+          : `<input type="text" name="${s.id}" placeholder="Ketik jawaban singkat..." />`;
+        return `<div class="card"><p><strong>${i + 1}.</strong> ${s.tanya} <span class="muted">(${s.bobot} poin)</span></p>${inputHtml}</div>`;
+      }).join("");
+      tampil("kuis", `3. Tes (Ke-${siswa.percobaan + 1})`);
+    });
+
+    async function kumpulkan(otomatis = false) {
+      siswa.percobaan += 1;
+      const form = document.getElementById("form-kuis");
+      let skor = 0;
+      const salah = [];
+
+      SOAL.forEach((s, i) => {
+        let jawabanSiswa = "";
+        if (s.tipe === "pg" || s.tipe === "bs") {
+          const pilih = form.querySelector(`input[name="${s.id}"]:checked`);
+          jawabanSiswa = pilih ? pilih.value : "";
+        } else {
+          const inp = form.querySelector(`input[name="${s.id}"]`);
+          jawabanSiswa = inp ? inp.value.trim().toLowerCase() : "";
+        }
+
+        const benar = s.tipe === "isian"
+          ? s.jawab.map(j => j.toLowerCase()).includes(jawabanSiswa)
+          : jawabanSiswa === s.jawab;
+
+        if (benar) skor += s.bobot;
+        else salah.push(`No. ${i + 1}`);
+      });
+
+      const lulus = skor >= ATURAN.kkm;
+      await window.kirimNilaiKeFirebase({
+        nama: siswa.nama,
+        studentId: siswa.nisn,
+        classCode: siswa.kode,
+        attempt: siswa.percobaan,
+        score: skor,
+        status: lulus ? "LULUS" : "REMEDIAL",
+        autoSubmitted: otomatis
+      });
+
+      const box = document.getElementById("box-hasil");
+      const aksi = document.getElementById("aksi-hasil");
+      aksi.innerHTML = "";
+
+      if (lulus) {
+        box.innerHTML = `<h2 class="ok">Lulus! Nilai: ${skor}</h2><p>${siswa.nama} (${siswa.kode}) lulus KKM ${ATURAN.kkm}.</p>`;
+        const btn = document.createElement("button");
+        btn.className = "gold";
+        btn.textContent = "Selesai / Modul Berikutnya";
+        btn.onclick = () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); };
+        aksi.appendChild(btn);
+      } else {
+        box.innerHTML = `<h2 class="err">Remedial — Nilai: ${skor}</h2><p>KKM ${ATURAN.kkm}. Yang perlu dicek lagi: ${salah.join(", ") || "-"}.</p>`;
+        if (!habis) {
+          const btn = document.createElement("button");
+          btn.className = "red";
+          btn.textContent = "Pelajari Ulang Materi";
+          btn.onclick = () => {
+            videoOpenedAt = 0;
+            document.getElementById("btn-ke-kuis").disabled = true;
+            document.getElementById("btn-ke-kuis").textContent = "Lanjut Tes (Buka video dulu)";
+            document.getElementById("status-yt").textContent = "";
+            tampil("materi", "2. Remedial");
+          };
+          aksi.appendChild(btn);
+        }
+      }
+      tampil("hasil", lulus ? "Lulus" : "Remedial");
+    }
+
+    document.getElementById("btn-kirim").addEventListener("click", () => kumpulkan(false));
+
+    // Pulihkan sesi jika halaman di-refresh
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (raw) {
+      try {
+        const d = JSON.parse(raw);
+        if (d.siswa?.nisn && d.endsAt) {
+          siswa = d.siswa;
+          endsAt = d.endsAt;
+          videoOpenedAt = d.videoOpenedAt || 0;
+          mulaiTimer(endsAt);
+          if (d.namaView === "kuis") {
+            document.getElementById("btn-ke-kuis").disabled = false;
+            document.getElementById("btn-ke-kuis").click();
+          } else if (d.namaView === "materi") {
+            tampil("materi", "2. Materi");
+            if (videoOpenedAt) cekVideo();
+          }
+        }
+      } catch {}
+    }
+  </script>
+</body>
+</html>
